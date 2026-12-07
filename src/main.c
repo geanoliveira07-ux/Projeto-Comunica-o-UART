@@ -15,16 +15,17 @@ K_MSGQ_DEFINE(uart_msgq, MSG_SIZE, 10, 4);
 static const struct device *const uart_dev = DEVICE_DT_GET(UART_DEVICE_NODE);
 
 // Buffer de acumulação na ISR até o usuário pressionar Enter
-static char rx_buf[MSG_SIZE];
-static int rx_buf_pos;
+static char linha_buf[MAX_LINE_SIZE];
+static int linha_pos;
 
-/*
+/*	
  * Read characters from UART until line end is detected. Afterwards push the
  * data to the message queue.
  */
 void serial_cb(const struct device *dev, void *user_data)
 {
 	uint8_t c;
+	char chunk[MSG_SIZE];
 
 	if (!uart_irq_update(uart_dev))			return;
 
@@ -37,20 +38,34 @@ void serial_cb(const struct device *dev, void *user_data)
 
 		if (c == '\n')	{		
 
-			rx_buf[rx_buf_pos] = '\0';
-			k_msgq_put(&uart_msgq, &rx_buf, K_NO_WAIT);
-			rx_buf_pos = 0;
+			if (linha_pos == 0) {
+				chunk[0] = '\0';
+				k_msgq_put(&uart_msgq, &chunk, K_NO_WAIT);
+				continue;
+			}
+
+			int offset = 0;
+			int chunk_len = MSG_SIZE - 1;
+
+			while (offset < linha_pos) {
+				int len = linha_pos - offset;
+				if (len > chunk_len) {
+					len = chunk_len;
+				}
+				
+				memcpy(chunk, &linha_buf[offset], len);
+				chunk[len] = '\0';
+				k_msgq_put(&uart_msgq, &chunk, K_NO_WAIT);
+
+				offset += len;
+			}
+			
+			linha_pos = 0;
 			continue;
 		}
-		
-		rx_buf[rx_buf_pos++] = c;
 
-		if (rx_buf_pos >= (sizeof(rx_buf) - 1)) {
+		if (linha_pos < (MAX_LINE_SIZE - 1))		linha_buf[linha_pos++] = c;
 
-			rx_buf[rx_buf_pos] = '\0';
-			k_msgq_put(&uart_msgq, &rx_buf, K_NO_WAIT);
-			rx_buf_pos = 0;
-		}
 	}
 }
 
