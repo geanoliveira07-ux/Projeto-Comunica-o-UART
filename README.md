@@ -90,7 +90,18 @@ Todos os testes planejados na seção 3.2 foram executados na placa **FRDM-KL25Z
 | :--- | :--- | :--- | :--- | :---: |
 | **CT1** | Eco básico | `Hello World!\r\n` | [Ver log CT1](docs/evidence/echo_bot/ct1_output.txt) | Aprovado |
 | **CT2** | Linha vazia | `\r\n` | [Ver log CT2](docs/evidence/echo_bot/ct2_output.txt) | Aprovado |
-| **CT3** | Linha longa (> 31 bytes) | 35 caracteres + `\r\n` | [Ver log CT3](docs/evidence/echo_bot/ct3_output.txt) | ??? |
-| **CT4** | Limite exato do buffer | 31 caracteres + `\r\n` | [Ver log CT4](docs/evidence/echo_bot/ct4_output.txt) | ??? |
+| **CT3** | Linha longa (> 31 bytes) | 35 caracteres + `\r\n` | [Ver log CT3](docs/evidence/echo_bot/ct3_output.txt) | Aprovado |
+| **CT4** | Limite exato do buffer | 31 caracteres + `\r\n` | [Ver log CT4](docs/evidence/echo_bot/ct4_output.txt) | Aprovado |
 | **CT5** | Rajada de mensagens (`k_msgq`) | 5 linhas seguidas (`Msg 1` a `Msg 5`) | [Ver log CT5](docs/evidence/echo_bot/ct5_output.txt) | ??? |
 | **CT6** | Caracteres especiais e espaços | `Teste @#$%&*()-_=+[]{}!? 123\r\n` | [Ver log CT6](docs/evidence/echo_bot/ct6_output.txt) | Aprovado |
+
+---
+
+### 3.5 Diagramas de Sequência D2
+
+O diagrama abaixo representa o fluxo completo de execução da aplicação **Echo Bot**, destacando o desacoplamento entre a rotina de interrupção (`serial_cb`), o buffer de acumulação (`line_buf`), a fila de mensagens do kernel (`uart_msgq`) e a transmissão via *polling* na thread `main`.
+
+* **Código-base D2:** [docs/sequence-diagrams/echo_bot.d2](docs/sequence-diagrams/echo_bot.d2)
+* **Diagrama renderizado:** [docs/sequence-diagrams/echo_bot.svg](docs/sequence-diagrams/echo_bot.svg)
+
+![Diagrama de Sequência - Echo Bot](docs/sequence-diagrams/echo_bot.svg)

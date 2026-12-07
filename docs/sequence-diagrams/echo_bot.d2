@@ -1,0 +1,48 @@
+shape: sequence_diagram
+
+# Atores (ordem da esquerda para a direita)
+pc: Terminal (PC)
+uart: UART0 (Hardware/FIFO)
+isr: ISR (serial_cb)
+msgq: Fila (uart_msgq)
+main: Thread main
+
+"1. Inicialização": {
+  main -> uart: "device_is_ready(uart_dev)"
+  main -> uart: "uart_irq_callback_user_data_set(serial_cb)"
+  main -> uart: "uart_irq_rx_enable()"
+  main -> uart: "print_uart(\"Hello! I'm your echo bot...\") [polling]"
+  uart -> pc: "Banner de boas-vindas"
+  main -> msgq: "k_msgq_get(K_FOREVER) [Thread bloqueada]"
+}
+
+"2. Recepção de Dados via Interrupção (RX)": {
+  pc -> uart: "Envia caracteres + CRLF (\\r\\n)"
+  uart -> isr: "Dispara IRQ de RX"
+  isr -> uart: "uart_irq_update() / uart_irq_rx_ready()"
+  isr -> uart: "while (uart_fifo_read == 1)"
+  isr -> isr: "Ignora '\\r' e acumula bytes em line_buf (até 160 B)"
+}
+
+"3. Processamento no Enter ('\\n') — CT1, CT2 e CT3": {
+  isr."Se line_pos == 0 (CT2): enfileira string vazia \"\""
+  isr -> msgq: "k_msgq_put(bloco 1: até 31 B, K_NO_WAIT)"
+  isr."Se linha > 31 B (CT3): fatia restante sem interromper digitação"
+  isr -> msgq: "k_msgq_put(bloco N: excedente, K_NO_WAIT)"
+  isr -> isr: "Zera line_pos = 0"
+}
+
+"4. Transmissão do Eco via Polling (TX)": {
+  msgq -> main: "Desbloqueia e retorna bloco 1"
+  main -> uart: "print_uart(\"Echo: \" + bloco 1 + \"\\r\\n\") [uart_poll_out]"
+  uart -> pc: "Exibe: Echo: <até 31 caracteres>"
+
+  "Se houver blocos excedentes (CT3)": {
+    main -> msgq: "k_msgq_get(K_NO_WAIT)"
+    msgq -> main: "Retorna bloco N"
+    main -> uart: "print_uart(bloco N + \"\\r\\n\") [uart_poll_out]"
+    uart -> pc: "Exibe restante na linha seguinte"
+  }
+
+  main -> msgq: "Retorna para k_msgq_get(K_FOREVER)"
+}
